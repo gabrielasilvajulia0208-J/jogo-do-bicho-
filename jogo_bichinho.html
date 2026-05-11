@@ -1,0 +1,279 @@
+<!DOCTYPE html>
+<html lang="pt-br">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>Corrida do Bichinho</title>
+    <style>
+        body {
+            margin: 0;
+            padding: 0;
+            display: flex;
+            justify-content: center;
+            align-items: center;
+            height: 100vh;
+            background-color: #f0f0f0;
+            font-family: 'Arial', sans-serif;
+            overflow: hidden;
+            touch-action: manipulation;
+        }
+
+        #game-container {
+            position: relative;
+            width: 800px;
+            height: 400px;
+            background-color: #87CEEB; /* Céu */
+            border-bottom: 50px solid #8B4513; /* Chão */
+            overflow: hidden;
+            box-shadow: 0 10px 30px rgba(0,0,0,0.2);
+        }
+
+        #player {
+            position: absolute;
+            bottom: 0;
+            left: 50px;
+            width: 50px;
+            height: 50px;
+            font-size: 40px;
+            display: flex;
+            justify-content: center;
+            align-items: center;
+            z-index: 10;
+        }
+
+        .obstacle {
+            position: absolute;
+            bottom: 0;
+            width: 40px;
+            height: 40px;
+            font-size: 30px;
+            display: flex;
+            justify-content: center;
+            align-items: center;
+        }
+
+        #score {
+            position: absolute;
+            top: 20px;
+            left: 20px;
+            font-size: 24px;
+            font-weight: bold;
+            color: white;
+            text-shadow: 2px 2px 4px rgba(0,0,0,0.5);
+        }
+
+        #message {
+            position: absolute;
+            top: 50%;
+            left: 50%;
+            transform: translate(-50%, -50%);
+            text-align: center;
+            display: none;
+            background: rgba(255, 255, 255, 0.9);
+            padding: 20px;
+            border-radius: 10px;
+            box-shadow: 0 0 20px rgba(0,0,0,0.2);
+            z-index: 100;
+        }
+
+        button {
+            padding: 10px 20px;
+            font-size: 18px;
+            cursor: pointer;
+            background-color: #4CAF50;
+            color: white;
+            border: none;
+            border-radius: 5px;
+            margin-top: 10px;
+        }
+
+        button:hover {
+            background-color: #45a049;
+        }
+
+        .cloud {
+            position: absolute;
+            background: white;
+            border-radius: 50px;
+            opacity: 0.8;
+            z-index: 1;
+        }
+    </style>
+</head>
+<body>
+
+    <div id="game-container">
+        <div id="score">Pontos: 0</div>
+        <div id="player">🐱</div>
+        <div id="message">
+            <h1 id="msg-title">Game Over!</h1>
+            <p id="msg-score"></p>
+            <button onclick="resetGame()">Jogar Novamente</button>
+        </div>
+    </div>
+
+    <script>
+        const player = document.getElementById('player');
+        const container = document.getElementById('game-container');
+        const scoreElement = document.getElementById('score');
+        const message = document.getElementById('message');
+        const msgScore = document.getElementById('msg-score');
+
+        let isJumping = false;
+        let score = 0;
+        let gameActive = true;
+        let gameSpeed = 5;
+        let obstacles = [];
+        let clouds = [];
+
+        // Configurações
+        const gravity = 0.9;
+        let velocity = 0;
+
+        function jump() {
+            if (!isJumping && gameActive) {
+                isJumping = true;
+                velocity = -15;
+            }
+        }
+
+        document.addEventListener('keydown', (e) => {
+            if (e.code === 'Space' || e.code === 'ArrowUp') {
+                jump();
+            }
+        });
+
+        container.addEventListener('touchstart', jump);
+        container.addEventListener('mousedown', jump);
+
+        function createObstacle() {
+            if (!gameActive) return;
+            
+            const obstacle = document.createElement('div');
+            obstacle.classList.add('obstacle');
+            
+            // Obstáculos aleatórios
+            const types = ['🌵', '🔥', '📦', '🪨'];
+            obstacle.innerText = types[Math.floor(Math.random() * types.length)];
+            
+            obstacle.style.right = '-50px';
+            container.appendChild(obstacle);
+            obstacles.push({
+                element: obstacle,
+                pos: -50
+            });
+
+            // Agendar próximo obstáculo
+            const nextTime = Math.random() * 2000 + 1000 - (gameSpeed * 50);
+            setTimeout(createObstacle, Math.max(nextTime, 700));
+        }
+
+        function createCloud() {
+            const cloud = document.createElement('div');
+            cloud.classList.add('cloud');
+            const size = Math.random() * 60 + 40;
+            cloud.style.width = size + 'px';
+            cloud.style.height = (size / 2) + 'px';
+            cloud.style.top = Math.random() * 150 + 'px';
+            cloud.style.right = '-100px';
+            container.appendChild(cloud);
+            clouds.push({
+                element: cloud,
+                pos: -100,
+                speed: Math.random() * 2 + 1
+            });
+            setTimeout(createCloud, Math.random() * 3000 + 2000);
+        }
+
+        function update() {
+            if (!gameActive) return;
+
+            // Gravidade e Pulo
+            let bottom = parseInt(window.getComputedStyle(player).getPropertyValue('bottom'));
+            
+            if (isJumping || bottom > 0) {
+                velocity += gravity;
+                bottom -= velocity;
+                
+                if (bottom <= 0) {
+                    bottom = 0;
+                    isJumping = false;
+                    velocity = 0;
+                }
+                player.style.bottom = bottom + 'px';
+            }
+
+            // Atualizar Obstáculos
+            for (let i = obstacles.length - 1; i >= 0; i--) {
+                let obs = obstacles[i];
+                obs.pos += gameSpeed;
+                obs.element.style.right = obs.pos + 'px';
+
+                // Colisão
+                const playerRect = player.getBoundingClientRect();
+                const obsRect = obs.element.getBoundingClientRect();
+
+                if (
+                    playerRect.left < obsRect.right &&
+                    playerRect.right > obsRect.left &&
+                    playerRect.top < obsRect.bottom &&
+                    playerRect.bottom > obsRect.top
+                ) {
+                    gameOver();
+                }
+
+                // Remover obstáculos que saíram da tela
+                if (obs.pos > 850) {
+                    container.removeChild(obs.element);
+                    obstacles.splice(i, 1);
+                    score++;
+                    scoreElement.innerText = `Pontos: ${score}`;
+                    
+                    // Aumentar velocidade gradualmente
+                    if (score % 5 === 0) gameSpeed += 0.2;
+                }
+            }
+
+            // Atualizar Nuvens
+            for (let i = clouds.length - 1; i >= 0; i--) {
+                let cloud = clouds[i];
+                cloud.pos += cloud.speed;
+                cloud.element.style.right = cloud.pos + 'px';
+                if (cloud.pos > 900) {
+                    container.removeChild(cloud.element);
+                    clouds.splice(i, 1);
+                }
+            }
+
+            requestAnimationFrame(update);
+        }
+
+        function gameOver() {
+            gameActive = false;
+            message.style.display = 'block';
+            msgScore.innerText = `Você fez ${score} pontos!`;
+        }
+
+        function resetGame() {
+            // Limpar obstáculos
+            obstacles.forEach(obs => container.removeChild(obs.element));
+            obstacles = [];
+            
+            // Resetar variáveis
+            score = 0;
+            gameSpeed = 5;
+            gameActive = true;
+            scoreElement.innerText = `Pontos: 0`;
+            message.style.display = 'none';
+            player.style.bottom = '0px';
+            
+            update();
+        }
+
+        // Iniciar
+        createObstacle();
+        createCloud();
+        update();
+    </script>
+</body>
+</html>
